@@ -9,6 +9,11 @@
     <artifactId>chess-backend</artifactId>
     <dependencies>
         <dependency>
+            <groupId>org.java-websocket</groupId>
+            <artifactId>Java-WebSocket</artifactId>
+            <version>1.6.0</version>
+        </dependency>
+        <dependency>
             <groupId>software.ulpgc</groupId>
             <artifactId>chess-core</artifactId>
             <version>${project.version}</version>

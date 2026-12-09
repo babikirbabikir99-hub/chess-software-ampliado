@@ -8,6 +8,12 @@ import java.util.List;
 import java.util.stream.Stream;
 
 public final class ChessRules {
+    private static final ChessRules INSTANCE = new ChessRules();
+
+    private ChessRules() {}
+
+    /** El motor es inmutable y se comparte entre salas y pruebas. */
+    public static ChessRules instance() { return INSTANCE; }
     private static final int PLIES_FOR_AUTOMATIC_DRAW = 150;
     private static final int REPETITIONS_FOR_AUTOMATIC_DRAW = 5;
 

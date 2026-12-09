@@ -85,7 +85,7 @@ final class RoomOptionsTest {
     }
 
     private RoomService open(Clock clock) throws Exception {
-        return new RoomService(new SqliteRoomStore(directory.resolve("chess.db")), new ChessRules(), clock);
+        return new RoomService(new SqliteRoomStore(directory.resolve("chess.db")), ChessRules.instance(), clock);
     }
 
     private static final class TestClock extends Clock {

@@ -27,7 +27,7 @@ public final class RoomServiceTest {
     void roomFlowUsesItsPort() {
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
         MemoryStore store = new MemoryStore();
-        var service = new RoomService(store, new ChessRules(), clock);
+        var service = new RoomService(store, ChessRules.instance(), clock);
 
         expect(IllegalArgumentException.class, () -> service.create("  "));
         expect(RoomException.class, () -> service.read("00000000"));
@@ -57,7 +57,7 @@ public final class RoomServiceTest {
 
     @Test
     void rejectsMovesThatExposeTheKing() {
-        var rules = new ChessRules();
+        var rules = ChessRules.instance();
         Board board = new Board(Map.of(
                 Square.of("e1"), Piece.WhiteKing,
                 Square.of("e2"), Piece.WhiteRook,
@@ -74,7 +74,7 @@ public final class RoomServiceTest {
 
     @Test
     void promotesAndDetectsStalemate() {
-        var rules = new ChessRules();
+        var rules = ChessRules.instance();
         Board promotion = new Board(Map.of(
                 Square.of("a7"), Piece.WhitePawn, Square.of("h1"), Piece.WhiteKing, Square.of("h8"), Piece.BlackKing
         ));

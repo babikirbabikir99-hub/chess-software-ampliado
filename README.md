@@ -6,7 +6,7 @@ Proyecto de Ingeniería de Software II. Dos personas entran en una sala de ajedr
 
 1. Abre el `pom.xml` de la raíz como proyecto Maven. Selecciona un **JDK 21 o posterior** y espera a que se importen los tres módulos.
 2. En `chess-frontend`, ejecuta `software.ulpgc.chess.launcher.StudioMain`. Usa la raíz del proyecto como directorio de trabajo para abrir su carpeta `data`.
-3. Abre [el tablero local](http://localhost:5180). El botón **Stop** de IntelliJ detiene los dos servidores.
+3. Abre [el tablero local](http://localhost:5180). El botón **Stop** de IntelliJ detiene el frontend, la API y el canal de presencia.
 
 Puedes ejecutar `software.ulpgc.chess.backend.config.BackendMain` y `software.ulpgc.chess.frontend.config.FrontendMain` por separado. Ambos se sirven por HTTP local.
 
@@ -33,19 +33,22 @@ java -jar chess-frontend/target/chess-frontend-1.0.0.jar --console
 java -jar chess-frontend/target/chess-frontend-1.0.0.jar --console "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2"
 ```
 
-Maven descarga sus complementos, JUnit 5 para las pruebas y SQLite JDBC para el backend. La base de datos se aloja en un archivo local. El tablero usa HTML, CSS y JavaScript nativo.
+Maven descarga sus complementos, JUnit 5 para las pruebas, SQLite JDBC para las partidas y Java-WebSocket para la presencia. El tablero usa HTML, CSS y JavaScript nativo.
 
 | Variable | Valor predeterminado |
 | --- | --- |
 | `CHESS_BACKEND_HOST` | `127.0.0.1` |
 | `CHESS_BACKEND_PORT` | `8090` |
+| `CHESS_PRESENCE_PORT` | `8092`, escucha WebSocket en el backend |
+| `CHESS_PRESENCE_URL` | `ws://localhost:8092/presence`, dirección que usa el navegador |
+| `CHESS_STORAGE_TIMING` | `false`. Con `true`, cada consulta o escritura de una sala registra su duración en la consola. |
 | `CHESS_FRONTEND_ORIGIN` | `http://localhost:5180` |
 | `CHESS_DATA_DIR` | `data`, relativo al directorio de trabajo |
 | `CHESS_FRONTEND_HOST` | `127.0.0.1` |
 | `CHESS_FRONTEND_PORT` | `5180` |
 | `CHESS_API_URL` | `http://localhost:8090` |
 
-Para permitir dos equipos en la misma red local, configura los dos hosts como `0.0.0.0` y usa la IP del equipo que sirve el proyecto en el origen del frontend y la URL de la API. Emplea los puertos de la tabla y abre el mismo origen del frontend en ambos navegadores.
+Para permitir dos equipos en la misma red local, configura los dos hosts como `0.0.0.0` y usa la IP del equipo en el origen del frontend, la URL de la API y la URL WebSocket. Emplea los puertos de la tabla y abre el mismo origen del frontend en ambos navegadores.
 
 ## Jugar y consultar una partida
 
@@ -55,6 +58,12 @@ Para permitir dos equipos en la misma red local, configura los dos hosts como `0
 4. Selecciona una jugada en **Historial** para ver la posición correspondiente. Pulsa **En directo** para volver al tablero actual. También puedes abrir la partida como espectador con **Ver sala**.
 
 La aportación del proyecto es la reproducción interactiva de las partidas. Los jugadores pueden revisar una posición anterior sin cambiar el tablero compartido.
+
+### Conexión del rival
+
+En una sala de dos jugadores, el tablero indica si el rival está conectado. Puedes cerrar su última pestaña y volver a abrir la sala en el mismo navegador para comprobar el aviso y la reconexión. Tras una caída de red abrupta, el aviso puede tardar varios segundos mientras el servidor confirma la pérdida de conexión. El turno y el reloj siguen su curso.
+
+El puerto de salida `RoomGateway` conserva HTTP para las acciones de la partida. `RoomPresence` abre el WebSocket de presencia y se suscribe enviando el código de sala y el UUID del asiento separados por un espacio en el primer mensaje. `RoomPresenceSocket` comprueba el origen y valida el asiento mediante `ChessRooms`. Envía dos indicadores separados por espacio, primero blancas y después negras. Cada indicador es `1` si queda abierta alguna conexión del jugador y `0` en caso contrario. Si el propio canal cae, el tablero vuelve a comprobar la presencia al reconectar.
 
 ## Jugar contra la máquina, reloj y tema
 
@@ -139,11 +148,13 @@ Los errores devuelven un mensaje legible. `400` cubre datos o jugadas inválidas
 
 Se aplican las reglas de movimiento, captura, bloqueo, protección del rey, enroque en ambos flancos, captura al paso y promoción. La partida termina por mate, ahogado, repetición quíntuple, 75 jugadas por bando sin captura ni movimiento de peón o los casos de material insuficiente implementados. Estos últimos cubren rey contra rey, rey y caballo contra rey y posiciones donde solo quedan reyes y alfiles de casillas del mismo color.
 
-Quedan fuera las reclamaciones de tablas por triple repetición o 50 jugadas, demás posiciones muertas, abandono, tablas por acuerdo, reloj y procedimientos de torneo. El servidor sin configuración adicional está pensado para ejecutarse en local.
+Quedan fuera las reclamaciones de tablas por triple repetición o 50 jugadas, demás posiciones muertas, abandono, tablas por acuerdo y procedimientos de torneo. El reloj por jugador está disponible según los tiempos indicados arriba. El servidor sin configuración adicional está pensado para ejecutarse en local.
 
 ## Verificación y capturas
 
 `mvn clean verify` ejecuta las pruebas JUnit de reglas, consola, lectura FEN, persistencia, importación idempotente y reversión de transacciones, legalidad de la máquina y agotamiento del reloj tras reiniciar.
+
+`RoomPresenceSocketTest` comprueba conexiones WebSocket reales, el cierre y reapertura de un asiento y el caso de varias pestañas del mismo jugador.
 
 1. Abre el tablero en dos sesiones de navegador. Crea una sala en una y únete con su código en la otra.
 2. Juega `d2 → d4`, `d7 → d5` y `c1 → f4`. Las tres jugadas deben aparecer en ambos historiales. Puedes seleccionar la segunda y volver a **En directo**.
@@ -161,6 +172,10 @@ Quedan fuera las reclamaciones de tablas por triple repetición o 50 jugadas, de
 [Selector de promoción](docs/capturas/promocion.png) · [Tablero en móvil](docs/capturas/movil.png)
 
 ## Guion para la exposición
+
+- **Singleton.** `ChessRules.instance()` devuelve la única instancia del motor de reglas. El motor carece de estado de partida y puede compartirse.
+- **Decorator.** `TimedRoomStore` envuelve un `RoomStore` y mide sus operaciones. Actívalo con `CHESS_STORAGE_TIMING=true` para ver qué añade sin modificar SQLite ni las reglas.
+- **Command.** `ConsoleGame` convierte `ayuda`, `salir` y los movimientos escritos en objetos que cumplen el contrato `Command`. El comando `Play` guarda una jugada y sabe cómo ejecutarla mediante el puerto `GameService`.
 
 1. **Arranque.** Ejecuta `StudioMain` y abre una sala en dos sesiones de navegador.
 2. **Una jugada.** Mueve el peón de `e2` a `e4`. Enseña cómo `RoomHttpHandler` llama a `RoomService.play`, cómo se valida el turno y cómo `ChessRules.play` devuelve una posición nueva.

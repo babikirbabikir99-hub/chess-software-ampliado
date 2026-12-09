@@ -21,7 +21,7 @@ final class FenDeserializerTest {
     @Test
     void readsEnPassantForTheRulesEngine() {
         var position = fen.deserialize("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2");
-        var after = new ChessRules().play(position, Move.parse("e5", "d6"));
+        var after = ChessRules.instance().play(position, Move.parse("e5", "d6"));
         assertEquals(Piece.WhitePawn, after.board().pieceAt(Square.of("d6")).orElseThrow());
         assertTrue(after.board().pieceAt(Square.of("d5")).isEmpty());
     }

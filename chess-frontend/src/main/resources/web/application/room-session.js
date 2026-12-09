@@ -48,6 +48,11 @@ export class RoomSession {
         };
     }
 
+    get presenceSeat() {
+        if (!this.#room || !this.#seat || this.#room.difficulty) return null;
+        return { code: this.#room.code, ...this.#seat };
+    }
+
     async open(action, code, name, options) {
         if (this.#busy) return;
         try {

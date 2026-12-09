@@ -23,12 +23,17 @@ public final class FrontendMain {
         String host = config.getOrDefault("CHESS_FRONTEND_HOST", "127.0.0.1");
         int port = Integer.parseInt(config.getOrDefault("CHESS_FRONTEND_PORT", "5180"));
         URI backend = URI.create(config.getOrDefault("CHESS_API_URL", "http://localhost:8090"));
+        String presencePort = config.getOrDefault("CHESS_PRESENCE_PORT", "8092");
+        URI presence = URI.create(config.getOrDefault("CHESS_PRESENCE_URL", "ws://localhost:" + presencePort + "/presence"));
         if (!"http".equals(backend.getScheme()) && !"https".equals(backend.getScheme())) {
             throw new IllegalArgumentException("CHESS_API_URL debe ser una URL HTTP o HTTPS.");
         }
+        if ((!"ws".equals(presence.getScheme()) && !"wss".equals(presence.getScheme())) || presence.getHost() == null) {
+            throw new IllegalArgumentException("CHESS_PRESENCE_URL debe ser una URL WebSocket.");
+        }
 
         HttpServer server = HttpServer.create(new InetSocketAddress(host, port), 0);
-        server.createContext("/", exchange -> serve(exchange, backend.toASCIIString()));
+        server.createContext("/", exchange -> serve(exchange, backend, presence));
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();
         String browserHost = host.equals("127.0.0.1") ? "localhost" : host;
@@ -37,7 +42,7 @@ public final class FrontendMain {
         return server;
     }
 
-    private static void serve(HttpExchange exchange, String backendUrl) throws IOException {
+    private static void serve(HttpExchange exchange, URI backend, URI presence) throws IOException {
         try (exchange) {
             if (!exchange.getRequestMethod().equals("GET")) {
                 exchange.getResponseHeaders().set("Allow", "GET");
@@ -49,7 +54,11 @@ public final class FrontendMain {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
             exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
             if (path.equals("/config")) {
-                send(exchange, "text/plain", backendUrl.getBytes(StandardCharsets.UTF_8));
+                send(exchange, "text/plain", backend.toASCIIString().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.equals("/presence-config")) {
+                send(exchange, "text/plain", presence.toASCIIString().getBytes(StandardCharsets.UTF_8));
                 return;
             }
 

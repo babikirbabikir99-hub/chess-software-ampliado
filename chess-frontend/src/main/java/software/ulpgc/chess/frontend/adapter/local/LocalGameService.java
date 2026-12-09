@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class LocalGameService implements GameService {
-    private final ChessRules rules = new ChessRules();
+    private final ChessRules rules = ChessRules.instance();
     private final List<Position> history = new ArrayList<>();
 
     public LocalGameService(Position initial) {

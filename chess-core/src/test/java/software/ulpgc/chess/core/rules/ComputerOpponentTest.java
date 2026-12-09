@@ -9,7 +9,7 @@ import software.ulpgc.chess.core.notation.FenDeserializer;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class ComputerOpponentTest {
-    private final ChessRules rules = new ChessRules();
+    private final ChessRules rules = ChessRules.instance();
     private final ComputerOpponent computer = new ComputerOpponent(rules);
 
     @Test void everyLevelChoosesALegalMove() {

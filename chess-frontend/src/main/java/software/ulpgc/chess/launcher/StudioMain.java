@@ -19,18 +19,18 @@ public final class StudioMain {
             runConsole(args);
             return;
         }
-        HttpServer backend = BackendMain.start();
+        BackendMain.Running backend = BackendMain.start();
         HttpServer frontend;
         try {
             frontend = FrontendMain.start();
         } catch (IOException | RuntimeException error) {
-            backend.stop(0);
+            backend.close();
             throw error;
         }
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             frontend.stop(0);
-            backend.stop(0);
+            backend.close();
         }, "chess-studio-shutdown"));
     }
 

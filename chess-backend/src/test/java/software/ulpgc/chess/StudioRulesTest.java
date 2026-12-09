@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 public final class StudioRulesTest {
-    private static final ChessRules RULES = new ChessRules();
+    private static final ChessRules RULES = ChessRules.instance();
 
     @Test
     void castlingMovesTwoPiecesAndRequiresRights() {
