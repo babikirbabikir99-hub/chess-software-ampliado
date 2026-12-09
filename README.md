@@ -89,8 +89,8 @@ chess-backend/
     port/out/               RoomStore, contrato de almacenamiento
     service/                RoomService, ejecución de los casos de uso
   backend/adapter/
-    in/web/                 Entrada HTTP
-    out/persistence/        SQLite e importación de datos antiguos
+    in/web/                 Peticiones HTTP y presencia WebSocket
+    out/persistence/        SQLite, importación de partidas y medición opcional
   backend/config/           BackendMain, configuración y ensamblaje
 chess-frontend/
   frontend/ui/console/      ConsoleGame, entrada por consola
@@ -98,18 +98,22 @@ chess-frontend/
   frontend/adapter/local/   LocalGameService, práctica local con el motor compartido
   frontend/config/         FrontendMain, servidor de recursos web
   launcher/                StudioMain, arranque conjunto
-  src/main/resources/web/  Frontend web con UI, casos de uso y adaptador HTTP
+  src/main/resources/web/  Frontend web con UI, casos de uso y adaptadores HTTP y WebSocket
 ```
 
 - **Núcleo.** `chess-core` contiene las reglas compartidas por el backend y por la consola. `MoveLegality` valida la jugada, `PositionTransition` calcula la posición siguiente y `DrawRules` detecta tablas.
-- **Backend.** `RoomHttpHandler` traduce HTTP al puerto `ChessRooms`. `RoomService` coordina sesión, turno, reglas del ajedrez y almacenamiento mediante `RoomStore`. `BackendMain` inyecta `SqliteRoomStore`.
-- **Frontend web.** `dom-view.js` traduce clics. `room-session.js` contiene la interacción con la sala mediante el puerto `RoomGateway`. `http-rooms.js` implementa ese puerto y `browser-seats.js` guarda la sesión en el navegador.
-- **Composición.** `StudioMain` enlaza ambos servidores. La dependencia del módulo del frontend hacia el backend permite este arranque conjunto. En el navegador, el único acceso a las salas es por HTTP.
+- **Backend.** `RoomHttpHandler` traduce las peticiones HTTP al puerto `ChessRooms`, y `RoomPresenceSocket` lo consulta para validar los asientos. `RoomService` coordina sesión, turno y reglas. Para guardar una partida usa el puerto `RoomStore`, que implementa `SqliteRoomStore`.
+- **Frontend web.** `dom-view.js` traduce los clics. `RoomSession` recibe un `RoomGateway` para operar con la sala. El arranque del navegador le entrega `HttpRooms` y conecta `RoomPresence` para mostrar el estado del rival.
+- **Composición.** `BackendMain` conecta los adaptadores con los puertos. `StudioMain` arranca el frontend y el backend desde IntelliJ. La dependencia Maven del frontend hacia el backend se usa en ese lanzador.
 
 ```text
-Navegador → HTTP → ChessRooms → RoomService → reglas del core
-                                    └───────→ RoomStore ← SqliteRoomStore → chess.db
-Consola → GameService ← LocalGameService → reglas del core
+Navegador → HTTP para salas y jugadas → RoomHttpHandler → ChessRooms
+Navegador → WebSocket para presencia → RoomPresenceSocket → ChessRooms
+
+RoomService → implementa ChessRooms y usa chess-core
+RoomService → RoomStore ← SqliteRoomStore → chess.db
+
+ConsoleGame → GameService ← LocalGameService → chess-core
 ```
 
 ## Base de datos e historial
