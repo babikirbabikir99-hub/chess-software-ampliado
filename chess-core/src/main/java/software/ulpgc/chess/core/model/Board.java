@@ -63,7 +63,8 @@ public record Board(Map<Square, Piece> pieces) {
 	}
 
 	public Board next(Square from, Square to) {
-		return next(from, to, pieceAt(from).orElse(null));
+		Piece moving = pieceAt(from).orElseThrow(() -> new IllegalArgumentException("La casilla de origen está vacía."));
+		return next(from, to, moving);
 	}
 
 	public Board next(Square from, Square to, Piece piece) {
@@ -74,12 +75,10 @@ public record Board(Map<Square, Piece> pieces) {
 	}
 
 	public boolean isPathClear(Square from, Square to) {
-		if (from.equals(to)) {
-			return true;
+		for (Square step = from.towards(to); !step.equals(to); step = step.towards(to)) {
+			if (pieces.containsKey(step)) return false;
 		}
-
-		Square next = from.towards(to);
-		return next.equals(to) || pieceAt(next).isEmpty() && isPathClear(next, to);
+		return true;
 	}
 
 	public Board with(Square square, Piece piece) {

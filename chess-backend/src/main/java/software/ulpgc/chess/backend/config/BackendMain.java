@@ -44,7 +44,9 @@ public final class BackendMain {
         try {
             presence.startAndAwait();
             HttpServer server = HttpServer.create(new InetSocketAddress(host, port), 0);
-            server.createContext("/api/rooms", new RoomHttpHandler(service, origin));
+            var handler = new RoomHttpHandler(service, origin);
+            server.createContext("/api/rooms", handler);
+            server.createContext("/health", handler);
             server.setExecutor(executor);
             server.start();
             System.out.printf("Backend en http://%s:%d · partidas en %s%n", host, server.getAddress().getPort(), database.toAbsolutePath().normalize());

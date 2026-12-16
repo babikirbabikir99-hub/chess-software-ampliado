@@ -23,11 +23,10 @@ final class PositionTransition {
                 || (piece.isRook() && from.equals(right.rookHome()))
                 || (captured != null && captured.isRook() && to.equals(right.rookHome())));
 
-        boolean castles = piece.isKing() && Math.abs(from.fileIndex() - to.fileIndex()) == 2;
-        if (castles) {
+        if (piece.isKing() && move.isCastlingStep()) {
             Position.Castling right = position.castlingTo(to).orElseThrow();
             board = board.next(right.rookHome(), right.rookDestination());
-        } else if (piece.isPawn() && from.fileIndex() != to.fileIndex() && captured == null) {
+        } else if (piece.isPawn() && to.equals(position.enPassant()) && move.isDiagonal()) {
             board = board.without(Square.of(to.fileIndex(), from.rankIndex()));
         }
 
@@ -38,7 +37,7 @@ final class PositionTransition {
         }
 
         Square enPassant = null;
-        if (piece.isPawn() && Math.abs(from.rankIndex() - to.rankIndex()) == 2) {
+        if (piece.isPawn() && move.rankDifference() == 2) {
             enPassant = Square.of(from.fileIndex(), (from.rankIndex() + to.rankIndex()) / 2);
         }
         int halfmoves = piece.isPawn() || captured != null ? 0 : position.halfmoves() + 1;

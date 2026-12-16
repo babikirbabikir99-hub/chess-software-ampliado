@@ -5,11 +5,17 @@ import software.ulpgc.chess.core.model.Position;
 import software.ulpgc.chess.core.model.board.Square;
 
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 final class DrawRules {
+    private static final int PLIES_FOR_AUTOMATIC_DRAW = 150;
+    private static final int REPETITIONS_FOR_AUTOMATIC_DRAW = 5;
+
     private DrawRules() {}
+
+    static boolean seventyFiveMoves(Position position) {
+        return position.halfmoves() >= PLIES_FOR_AUTOMATIC_DRAW;
+    }
 
     static boolean insufficientMaterial(Board board) {
         var pieces = board.pieces().entrySet().stream().filter(entry -> !entry.getValue().isKing()).toList();
@@ -23,11 +29,13 @@ final class DrawRules {
         return (square.fileIndex() + square.rankIndex()) % 2;
     }
 
-    static long repetitions(Stream<Position> history, Position current, Function<Position, Square> legalEnPassant) {
-        Square ep = legalEnPassant.apply(current);
+    static boolean repeatedFiveTimes(Stream<Position> history, Position current) {
+        Square ep = MoveLegality.legalEnPassant(current);
         return history.filter(previous -> previous.turn() == current.turn()
                 && previous.castling().equals(current.castling())
                 && previous.board().equals(current.board())
-                && Objects.equals(legalEnPassant.apply(previous), ep)).count();
+                && Objects.equals(MoveLegality.legalEnPassant(previous), ep))
+                .limit(REPETITIONS_FOR_AUTOMATIC_DRAW)
+                .count() == REPETITIONS_FOR_AUTOMATIC_DRAW;
     }
 }

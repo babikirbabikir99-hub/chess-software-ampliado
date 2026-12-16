@@ -12,7 +12,6 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Elige entre las jugadas que ya valida el motor del dominio. */
 public final class ComputerOpponent {
     private static final int MATE = 100_000;
-    private static final int DRAW_AFTER_HALFMOVES = 150;
     private final ChessRules rules;
 
     public ComputerOpponent(ChessRules rules) {
@@ -44,14 +43,14 @@ public final class ComputerOpponent {
         if (depth == 0) {
             return switch (rules.status(position)) {
                 case CHECKMATE -> -MATE + distance;
-                case STALEMATE, DRAW_MATERIAL -> 0;
-                default -> position.halfmoves() >= DRAW_AFTER_HALFMOVES ? 0 : evaluate(position);
+                case STALEMATE, DRAW_MATERIAL, DRAW_75_MOVES -> 0;
+                default -> evaluate(position);
             };
         }
 
         List<Move> moves = rules.legalMoves(position);
         if (moves.isEmpty()) return MoveLegality.inCheck(position.board(), position.turn()) ? -MATE + distance : 0;
-        if (position.halfmoves() >= DRAW_AFTER_HALFMOVES || DrawRules.insufficientMaterial(position.board())) return 0;
+        if (DrawRules.seventyFiveMoves(position) || DrawRules.insufficientMaterial(position.board())) return 0;
         int best = -MATE - 1;
         for (Move move : ordered(position, moves)) {
             int score = -search(ChessRules.advance(position, move), depth - 1, -beta, -alpha, distance + 1);

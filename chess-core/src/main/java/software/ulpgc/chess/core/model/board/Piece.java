@@ -39,7 +39,7 @@ public enum Piece {
 	}
 
 	public boolean isWhite() {
-		return this.ordinal() <= WhiteKing.ordinal();
+		return Character.isUpperCase(symbol);
 	}
 
 	public boolean isBlack() {

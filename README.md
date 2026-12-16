@@ -154,6 +154,61 @@ Se aplican las reglas de movimiento, captura, bloqueo, protección del rey, enro
 
 Quedan fuera las reclamaciones de tablas por triple repetición o 50 jugadas, demás posiciones muertas, abandono, tablas por acuerdo y procedimientos de torneo. El reloj por jugador está disponible según los tiempos indicados arriba. El servidor sin configuración adicional está pensado para ejecutarse en local.
 
+## Pruebas y entrega
+
+| Práctica | Aplicación y comprobación |
+| --- | --- |
+| 1 · Java y refactorización | Depura `ChessRules.play` en `ChessRulesTest`. El sucesor legal se calcula una vez y la posición original sigue intacta. |
+| 2 · Entrada y salida | Prueba la entrada FEN por consola y el historial de jugadas ordenado. El contrato de salas conserva el formato de texto tabulado. |
+| 3 · Cliente HTTP | `HttpRooms` valida sesión, sala, reloj e historial. Los errores HTTP se distinguen de los fallos de conexión. |
+| 4 · Servicio | `RoomHttpHandlerTest` comprueba que la vista pública de la sala excluye la sesión privada y verifica errores de petición. |
+| 5 · Descubrimiento | `GET /health` comprueba que la API responde. La cabecera `X-Node` identifica la instancia mediante `CHESS_NODE`. El laboratorio inferior balancea el contenido web. |
+| 6 · Persistencia | `SqliteRoomStore` conserva el historial. Al reabrir la sala se reconstruye la partida con sus jugadas ya validadas. |
+| 7 · Automatización | JUnit cubre límites y contratos HTTP con puertos efímeros. GitHub Actions ejecuta las pruebas y empaqueta el JAR. |
+
+Con Java 21, Maven y Node 24, ejecuta las pruebas desde la raíz.
+
+```powershell
+mvn -B -ntp clean verify
+node --test .\chess-frontend\src\test\js\http-client.test.mjs
+```
+
+Cada solicitud de cambios a `main` y cada envío a esa rama ejecutan la verificación. El artefacto `chess-studio` contiene el JAR ejecutable. Crear una etiqueta nueva `v*` activa además la publicación del JAR verificado en GitHub Releases. Para probar los cambios basta con abrir la solicitud.
+
+## Laboratorio opcional de balanceo
+
+Esta variante usa Docker Compose con soporte de `configs.content`. Elige este montaje con el puerto 5180 libre y el lanzador conjunto apagado. Consul en modo de desarrollo comprueba `/config` y NGINX descubre por DNS SRV dos réplicas web sin estado. Se mantiene una sola API para coordinar las salas, el reloj y los WebSocket y las escrituras SQLite.
+
+En la primera terminal, compila y deja encendida la API.
+
+```powershell
+mvn -B -ntp clean verify
+java -cp .\chess-frontend\target\chess-frontend-1.0.0.jar software.ulpgc.chess.backend.config.BackendMain
+```
+
+En otra terminal, desde la misma raíz, prueba el reparto y la retirada de un nodo.
+
+```powershell
+$lab = @('-p', 'balance-chess', '-f', 'compose.balance.yaml')
+docker compose @lab config --quiet
+docker compose @lab up -d --wait --wait-timeout 90
+docker compose @lab ps
+curl.exe -i http://localhost:8090/health
+function Test-ChessWeb {
+    1..6 | ForEach-Object { curl.exe -si http://localhost:5180/config | Select-String 'HTTP/|X-Node' }
+}
+Test-ChessWeb
+docker compose @lab stop web-a
+Start-Sleep -Seconds 8
+Test-ChessWeb
+docker compose @lab start web-a
+Start-Sleep -Seconds 8
+Test-ChessWeb
+docker compose @lab down
+```
+
+Espera respuestas `200` con dos direcciones en `X-Node`, después una y finalmente dos. Las sondas también generan solicitudes. Durante el cambio puede haber un error transitorio hasta que se actualice el DNS. Si persiste, revisa `docker compose @lab logs --tail 60 nginx consul web-a web-b` antes de apagar el laboratorio. Para terminar la API pulsa **Ctrl+C** en la primera terminal.
+
 ## Verificación y capturas
 
 `mvn clean verify` ejecuta las pruebas JUnit de reglas, consola, lectura FEN, persistencia, importación idempotente y reversión de transacciones, legalidad de la máquina y agotamiento del reloj tras reiniciar.

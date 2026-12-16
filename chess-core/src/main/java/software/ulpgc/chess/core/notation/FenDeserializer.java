@@ -24,10 +24,14 @@ public final class FenDeserializer implements Deserializer<Position> {
             default -> throw invalid("color en turno");
         };
         Set<Position.Castling> rights = readCastling(fields[2], board);
-        Square enPassant = readEnPassant(fields[3], board, turn);
+        Square enPassant = fields[3].equals("-") ? null : Square.of(fields[3]);
         int halfmoves = counter(fields[4], 0);
         counter(fields[5], 1); // El número de turno se valida. El motor calcula su propio historial.
-        return new Position(board, turn, rights, enPassant, halfmoves);
+        try {
+            return new Position(board, turn, rights, enPassant, halfmoves);
+        } catch (IllegalArgumentException error) {
+            throw invalid(error.getMessage());
+        }
     }
 
     private Board readBoard(String placement) {
@@ -67,25 +71,9 @@ public final class FenDeserializer implements Deserializer<Position> {
                 case 'q' -> Position.Castling.BLACK_LONG;
                 default -> throw invalid("derecho de enroque");
             };
-            Square king = Square.of(4, right.rookHome().rankIndex());
-            if (board.pieces().get(king) != Piece.of(right.color(), 'K')
-                    || board.pieces().get(right.rookHome()) != Piece.of(right.color(), 'R')
-                    || !rights.add(right)) throw invalid("derecho de enroque inconsistente");
+            if (!right.hasStartingPieces(board) || !rights.add(right)) throw invalid("derecho de enroque inconsistente");
         }
         return rights;
-    }
-
-    private Square readEnPassant(String field, Board board, Color turn) {
-        if (field.equals("-")) return null;
-        Square square = Square.of(field);
-        int forward = turn == Color.White ? 1 : -1;
-        int targetRank = turn == Color.White ? 5 : 2;
-        if (square.rankIndex() != targetRank || board.pieceAt(square).isPresent()
-                || board.pieces().get(Square.of(square.fileIndex(), targetRank - forward)) != Piece.of(turn.opposite(), 'P')
-                || board.pieceAt(Square.of(square.fileIndex(), targetRank + forward)).isPresent()) {
-            throw invalid("casilla de captura al paso inconsistente");
-        }
-        return square;
     }
 
     private int counter(String text, int minimum) {
