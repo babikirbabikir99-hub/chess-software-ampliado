@@ -25,7 +25,7 @@ public final class FrontendMain {
         URI backend = URI.create(config.getOrDefault("CHESS_API_URL", "http://localhost:8090"));
         String presencePort = config.getOrDefault("CHESS_PRESENCE_PORT", "8092");
         URI presence = URI.create(config.getOrDefault("CHESS_PRESENCE_URL", "ws://localhost:" + presencePort + "/presence"));
-        if (!"http".equals(backend.getScheme()) && !"https".equals(backend.getScheme())) {
+        if (backend.getHost() == null || !("http".equals(backend.getScheme()) || "https".equals(backend.getScheme()))) {
             throw new IllegalArgumentException("CHESS_API_URL debe ser una URL HTTP o HTTPS.");
         }
         if ((!"ws".equals(presence.getScheme()) && !"wss".equals(presence.getScheme())) || presence.getHost() == null) {
@@ -64,7 +64,7 @@ public final class FrontendMain {
 
             if (path.equals("/")) path = "/index.html";
             String type = TYPES.get(path.substring(path.lastIndexOf('.') + 1));
-            if (!path.matches("/[a-z/-]+\\.(html|css|js)") || type == null) {
+            if (!path.matches("/[a-z/-]+\\.(html|css|js)")) {
                 exchange.sendResponseHeaders(404, -1);
                 return;
             }

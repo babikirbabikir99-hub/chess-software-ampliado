@@ -21,6 +21,7 @@ public final class RoomHttpHandler implements HttpHandler {
     private static final String ROOT = "/api/rooms";
     private final ChessRooms rooms;
     private final String frontendOrigin;
+    private final String node = System.getenv().getOrDefault("CHESS_NODE", "chess");
 
     public RoomHttpHandler(ChessRooms rooms, String frontendOrigin) {
         this.rooms = rooms;
@@ -32,6 +33,7 @@ public final class RoomHttpHandler implements HttpHandler {
         try (exchange) {
             var headers = exchange.getResponseHeaders();
             headers.set("Cache-Control", "no-store");
+            headers.set("X-Node", node);
             headers.set("Vary", "Origin");
             if (frontendOrigin.equals(exchange.getRequestHeaders().getFirst("Origin"))) {
                 headers.set("Access-Control-Allow-Origin", frontendOrigin);
@@ -64,6 +66,11 @@ public final class RoomHttpHandler implements HttpHandler {
     private void dispatch(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         String method = exchange.getRequestMethod();
+        if (path.equals("/health")) {
+            if (method.equals("GET")) send(exchange, 200, "OK");
+            else wrongMethod(exchange, "GET");
+            return;
+        }
         if (path.equals(ROOT)) {
             if (!method.equals("POST")) { wrongMethod(exchange, "POST"); return; }
             var body = form(exchange);
